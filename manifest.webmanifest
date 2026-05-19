@@ -1,0 +1,17 @@
+{
+  "name": "Brain Reset",
+  "short_name": "BrainReset",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f8fc",
+  "theme_color": "#58cc02",
+  "description": "Daily brain training app for focus, memory, articulation, and reasoning.",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
