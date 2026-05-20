@@ -1,397 +1,62 @@
-const today = new Date().toISOString().slice(0,10);
-const KEY = "brainResetAppRealV1";
 
-const DATA = {
-  tasks: {
-    reading: {
-      id:"reading", icon:"📖", color:"green", tag:"Morning • 20 min", title:"Read Mode", xp:20, minutes:20,
-      summary:"Read today's essay, then answer 3 questions.",
-      content: `
-        <p><strong>Goal:</strong> rebuild long-form attention. Read slowly. No switching apps.</p>
-        <div class="article">
-          <h3>The Cost of Constant Novelty</h3>
-          <p>Your brain is not weak for preferring quick stimulation. It is doing exactly what it was trained to do. Every time you scroll, your attention receives a tiny promise: the next post might be funnier, prettier, more dramatic, or more useful. The reward is unpredictable, and unpredictable rewards are powerful.</p>
-          <p>The problem is not that short content exists. The problem is that short content trains one specific style of attention. It rewards fast judgment, quick emotional reaction, and rapid switching. Those skills are not useless, but they are not the same skills needed for reading a long article, holding an argument in your head, remembering what someone said, or explaining your thoughts clearly.</p>
-          <p>Deep thinking has a different rhythm. It starts slower. At first it may feel boring, because the reward is delayed. A page of text does not immediately entertain you. A logic problem does not instantly flatter you. A blank journal does not offer novelty. But after several minutes, the brain begins to settle. It starts connecting ideas, predicting patterns, and retrieving memories.</p>
-          <p>Formal education accidentally works like a brain gym. You read things you did not choose, explain ideas before you feel ready, remember information for later, and solve problems with rules. After graduation, many people enter work that uses only part of their mind. They may still focus at work, especially when there is pressure, but outside work their brain defaults to easier rewards.</p>
-          <p>The fix is not dramatic. You do not need to delete every app forever. You need small, repeated exposure to effortful thinking. Twenty minutes of reading. Ten minutes of writing. Five minutes of memorizing. One puzzle. These are not impressive tasks individually, but together they send a clear message to the brain: this mode still matters.</p>
-          <p>A sharper brain is not always a faster brain. Sometimes it is a brain that can stay with one thing long enough to understand it properly.</p>
-        </div>
-        <div class="quiz">
-          <strong>Answer these:</strong>
-          <ol>
-            <li>Summarize the essay in 3 sentences.</li>
-            <li>Which line felt most relevant to you?</li>
-            <li>What is one habit you need to change this week?</li>
-          </ol>
-        </div>`
-    },
-    writing: {
-      id:"writing", icon:"✍️", color:"yellow", tag:"Afternoon • 10 min", title:"Write Mode", xp:15, minutes:10,
-      summary:"Write from a prompt to rebuild articulation.",
-      content: `
-        <p><strong>Prompt:</strong> “The version of me in college was mentally sharper because...”</p>
-        <div class="quiz">
-          <p>Write for 10 minutes. Do not edit. Do not make it aesthetic.</p>
-          <ul>
-            <li>Back then, I was forced to...</li>
-            <li>Now, my brain usually spends energy on...</li>
-            <li>The thing I miss most about that version of me is...</li>
-            <li>One small way to rebuild it is...</li>
-          </ul>
-        </div>`
-    },
-    memory: {
-      id:"memory", icon:"🧠", color:"blue", tag:"Evening • 5 min", title:"Memory Mode", xp:10, minutes:5,
-      summary:"Memorize words and a sequence.",
-      content: `
-        <p><strong>Memorize these.</strong> Tomorrow, use Recall screen to test yourself.</p>
-        <div class="memory-card">
-          <h3>5 words</h3>
-          <ul>
-            <li><strong>Lucid</strong>, clear and easy to understand</li>
-            <li><strong>Retain</strong>, to keep or remember</li>
-            <li><strong>Infer</strong>, to conclude from evidence</li>
-            <li><strong>Scarce</strong>, limited or not enough</li>
-            <li><strong>Deliberate</strong>, intentional and careful</li>
-          </ul>
-        </div>
-        <div class="memory-card">
-          <h3>Number sequence</h3>
-          <p><strong>27 - 04 - 91 - 63 - 18</strong></p>
-        </div>`
-    },
-    thinking: {
-      id:"thinking", icon:"🧩", color:"purple", tag:"Night • 10 min", title:"Think Mode", xp:15, minutes:10,
-      summary:"Solve a logic puzzle with reasoning.",
-      content: `
-        <p><strong>Logic puzzle:</strong></p>
-        <div class="quiz">
-          <p>Three boxes are labeled Apples, Oranges, and Apples & Oranges. All labels are wrong. You may take only one fruit from one box.</p>
-          <p><strong>Question:</strong> Which box should you choose so you can identify all three boxes?</p>
-          <p>Write your answer and step-by-step reasoning.</p>
-        </div>`
-    }
-  },
-  tomorrow: {
-    words:["Lucid","Retain","Infer","Scarce","Deliberate"],
-    sequence:"27-04-91-63-18"
-  }
-};
-
-let state = JSON.parse(localStorage.getItem(KEY) || "null") || {
-  date: today, done:{}, answers:{}, xp:0, streak:0, lastFullDay:null, recall:{}, history:[]
-};
-if(state.date !== today){
-  state.history.push({date: state.date, done: {...state.done}, xp: state.xp});
-  state.date = today;
-  state.done = {};
-  state.answers = {};
-  state.recall = {};
-  save();
-}
-
-let activeScreen = "today";
-let activeTask = null;
-let seconds = 0;
-let timer = null;
-
-function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
-
-function levelName(xp){
-  if(xp >= 800) return "Brain Beast";
-  if(xp >= 500) return "Mental Athlete";
-  if(xp >= 300) return "Logic Warrior";
-  if(xp >= 160) return "Focus Apprentice";
-  if(xp >= 60) return "Cognitive Intern";
-  return "Brain Potato";
-}
-
-function doneCount(){ return Object.values(state.done).filter(Boolean).length; }
-
-function render(){
-  const app = document.getElementById("app");
-  app.innerHTML = `
-    <main class="app">
-      <section id="today" class="screen ${activeScreen==='today'?'active':''}">
-        ${renderToday()}
-      </section>
-      <section id="recall" class="screen ${activeScreen==='recall'?'active':''}">
-        ${renderRecall()}
-      </section>
-      <section id="stats" class="screen ${activeScreen==='stats'?'active':''}">
-        ${renderStats()}
-      </section>
-      <section id="settings" class="screen ${activeScreen==='settings'?'active':''}">
-        ${renderSettings()}
-      </section>
-    </main>
-    ${renderModal()}
-    ${renderNav()}
-    <div class="toast" id="toast"></div>
-  `;
-  attachEvents();
-}
-
-function renderHeader(title, kicker="Daily Brain Gym"){
-  return `
-    <div class="panel header">
-      <div><p class="kicker">${kicker}</p><h1>${title}</h1></div>
-      <button class="avatar" data-action="reset">🔥<br><small>${state.streak} day</small></button>
-    </div>`;
-}
-
-function renderToday(){
-  const tasks = Object.values(DATA.tasks);
-  return `
-    ${renderHeader("Brain Reset","Focus Rehab • Day 1")}
-    <div class="panel hero">
-      <div>
-        <h2>Start tiny. Stay honest.</h2>
-        <p>Today trains reading stamina, articulation, memory encoding, and logic.</p>
-      </div>
-      <div class="level"><span>${levelName(state.xp)}</span><strong>${state.xp} XP</strong></div>
-    </div>
-    <div class="panel progress">
-      <div class="progress-top"><span>Today's progress</span><strong>${doneCount()}/4 done</strong></div>
-      <div class="bar"><div class="fill" style="width:${doneCount()/4*100}%"></div></div>
-    </div>
-    <div class="task-list">
-      ${tasks.map(t => `
-        <button class="task ${t.color} ${state.done[t.id]?'done':''}" data-task="${t.id}">
-          <div class="task-icon">${t.icon}</div>
-          <div class="task-copy">
-            <p class="tag">${t.tag}</p>
-            <h3>${t.title}</h3>
-            <p>${t.summary}</p>
-          </div>
-          <div class="check">✓</div>
-        </button>`).join("")}
-    </div>
-    <div class="coach">
-      <div class="owl">🦉</div>
-      <div><h3>Coach note</h3><p>Do it imperfectly. The win is showing your brain that slow thinking is safe again.</p></div>
-    </div>`;
-}
-
-function renderRecall(){
-  const unlocked = state.done.memory;
-  return `
-    ${renderHeader("Recall","Memory Check")}
-    <div class="challenge ${unlocked ? "" : "lock"}">
-      <span class="badge">${unlocked ? "Unlocked" : "Do Memory Mode first"}</span>
-      <h2>Recall Quiz</h2>
-      <p>Try to recall yesterday’s or today’s memory set without opening Memory Mode.</p>
-      <div class="input-row">
-        <input id="recallWords" placeholder="Type the 5 words..." value="${state.recall.words || ""}" ${unlocked ? "" : "disabled"}>
-      </div>
-      <div class="input-row">
-        <input id="recallSeq" placeholder="Type number sequence..." value="${state.recall.seq || ""}" ${unlocked ? "" : "disabled"}>
-        <button data-action="checkRecall" ${unlocked ? "" : "disabled"}>Check</button>
-      </div>
-    </div>
-    <div class="coach">
-      <div class="owl">🧠</div>
-      <div><h3>Why this matters</h3><p>Memory improves through retrieval. Re-reading feels good, but recall is the real workout.</p></div>
-    </div>`;
-}
-
-function renderStats(){
-  return `
-    ${renderHeader("Stats","Progress")}
-    <div class="stats-grid">
-      <div class="stat-card"><small>Total XP</small><strong>${state.xp}</strong></div>
-      <div class="stat-card"><small>Streak</small><strong>${state.streak}</strong></div>
-      <div class="stat-card"><small>Level</small><strong style="font-size:22px">${levelName(state.xp)}</strong></div>
-      <div class="stat-card"><small>Today</small><strong>${doneCount()}/4</strong></div>
-    </div>
-    <div class="challenge">
-      <h2>Weekly Boss Fight</h2>
-      <p>Locked until you complete 3 full days. It will combine reading, writing, memory, and logic in one longer challenge.</p>
-    </div>`;
-}
-
-function renderSettings(){
-  return `
-    ${renderHeader("Settings","App")}
-    <div class="challenge">
-      <h2>Install on iPhone</h2>
-      <p>Open this file in Safari, tap Share, then Add to Home Screen. Browser previews may limit install behavior, but the app data still saves locally.</p>
-      <button class="primary" data-action="exportData">Export progress</button>
-      <button class="secondary" data-action="reset">Reset app data</button>
-    </div>
-    <div class="challenge">
-      <h2>Current version</h2>
-      <p>Brain Reset V1, installable PWA-style app with local storage, task screens, timer, XP, streak, recall, and stats.</p>
-    </div>`;
-}
-
-function renderModal(){
-  if(!activeTask) return `<div class="modal" id="modal"></div>`;
-  const t = DATA.tasks[activeTask];
-  return `
-    <div class="modal show" id="modal">
-      <div class="modal-card">
-        <button class="close" data-action="close">×</button>
-        <p class="tag">${t.tag}</p>
-        <h2>${t.icon} ${t.title}</h2>
-        ${t.content}
-        <div class="timerBox">
-          <span class="timerText" id="timerText">${fmt(seconds || t.minutes*60)}</span>
-          <button class="pill" data-action="timer">${timer ? "Pause" : "Start timer"}</button>
-        </div>
-        <textarea id="answerBox" placeholder="Write your answer here...">${state.answers[t.id] || ""}</textarea>
-        <button class="primary" data-action="complete">Mark as done, +${t.xp} XP</button>
-        <button class="secondary" data-action="close">Save and close</button>
-      </div>
-    </div>`;
-}
-
-function renderNav(){
-  const items = [
-    ["today","🏠","Today"],
-    ["recall","🧠","Recall"],
-    ["stats","📊","Stats"],
-    ["settings","⚙️","Settings"]
-  ];
-  return `<nav class="bottom-nav">
-    ${items.map(([id,icon,label]) => `<button class="${activeScreen===id?'active':''}" data-screen="${id}">${icon}<span>${label}</span></button>`).join("")}
-  </nav>`;
-}
-
-function attachEvents(){
-  document.querySelectorAll("[data-screen]").forEach(btn => {
-    btn.onclick = () => { activeScreen = btn.dataset.screen; activeTask = null; stopTimer(); render(); };
-  });
-  document.querySelectorAll("[data-task]").forEach(btn => {
-    btn.onclick = () => openTask(btn.dataset.task);
-  });
-  document.querySelectorAll("[data-action]").forEach(btn => {
-    const action = btn.dataset.action;
-    btn.onclick = () => {
-      if(action === "close") closeTask();
-      if(action === "timer") toggleTimer();
-      if(action === "complete") completeTask();
-      if(action === "reset") resetData();
-      if(action === "checkRecall") checkRecall();
-      if(action === "exportData") exportData();
-    };
-  });
-  const answer = document.getElementById("answerBox");
-  if(answer) answer.oninput = () => {
-    if(activeTask){ state.answers[activeTask] = answer.value; save(); }
-  };
-  const words = document.getElementById("recallWords");
-  const seq = document.getElementById("recallSeq");
-  if(words) words.oninput = () => { state.recall.words = words.value; save(); };
-  if(seq) seq.oninput = () => { state.recall.seq = seq.value; save(); };
-}
-
-function openTask(id){
-  activeTask = id;
-  seconds = DATA.tasks[id].minutes * 60;
-  stopTimer(false);
-  render();
-}
-
-function closeTask(){
-  const answer = document.getElementById("answerBox");
-  if(answer && activeTask){ state.answers[activeTask] = answer.value; save(); }
-  activeTask = null;
-  stopTimer();
-  render();
-}
-
-function completeTask(){
-  if(!activeTask) return;
-  const answer = document.getElementById("answerBox");
-  if(answer) state.answers[activeTask] = answer.value;
-  const t = DATA.tasks[activeTask];
-  if(!state.done[activeTask]){
-    state.done[activeTask] = true;
-    state.xp += t.xp;
-    showToast(`+${t.xp} XP`);
-  }
-  if(doneCount() === 4 && state.lastFullDay !== today){
-    const y = new Date(Date.now() - 86400000).toISOString().slice(0,10);
-    state.streak = state.lastFullDay === y ? state.streak + 1 : Math.max(1, state.streak);
-    state.lastFullDay = today;
-    showToast("Daily complete 🔥");
-  }
-  save();
-  activeTask = null;
-  stopTimer();
-  render();
-}
-
-function toggleTimer(){
-  if(timer){ stopTimer(false); render(); return; }
-  timer = setInterval(() => {
-    seconds = Math.max(0, seconds - 1);
-    const el = document.getElementById("timerText");
-    if(el) el.textContent = fmt(seconds);
-    if(seconds === 0){
-      stopTimer(false);
-      showToast("Timer done");
-      render();
-    }
-  }, 1000);
-  render();
-}
-
-function stopTimer(reset=true){
-  clearInterval(timer);
-  timer = null;
-  if(reset && activeTask) seconds = DATA.tasks[activeTask].minutes * 60;
-}
-
-function fmt(s){
-  return String(Math.floor(s/60)).padStart(2,"0") + ":" + String(s%60).padStart(2,"0");
-}
-
-function checkRecall(){
-  const words = (state.recall.words || "").toLowerCase();
-  const seq = (state.recall.seq || "").replace(/\s/g,"");
-  let score = 0;
-  DATA.tomorrow.words.forEach(w => { if(words.includes(w.toLowerCase())) score++; });
-  const seqOk = seq.includes(DATA.tomorrow.sequence.replace(/\s/g,""));
-  if(seqOk) score++;
-  showToast(`Recall score: ${score}/6`);
-  if(score >= 5 && !state.done.recallBonus){
-    state.done.recallBonus = true;
-    state.xp += 10;
-    showToast("Recall bonus +10 XP");
-  }
-  save();
-  render();
-}
-
-function resetData(){
-  if(confirm("Reset all Brain Reset data?")){
-    localStorage.removeItem(KEY);
-    location.reload();
-  }
-}
-
-function exportData(){
-  alert(JSON.stringify(state, null, 2));
-}
-
-function showToast(msg){
-  let toast = document.getElementById("toast");
-  if(!toast){
-    toast = document.createElement("div");
-    toast.id = "toast";
-    toast.className = "toast";
-    document.body.appendChild(toast);
-  }
-  toast.textContent = msg;
-  toast.classList.add("show");
-  setTimeout(() => toast.classList.remove("show"), 1600);
-}
-
-if("serviceWorker" in navigator){
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{}));
-}
-
+const today = new Date().toISOString().slice(0,10), KEY="brainResetV2LiteReal";
+const BANK={
+reading:[
+["Neuroplasticity",`<div class="article"><h3>Neuroplasticity</h3><p>Neuroplasticity is the brain's ability to reorganize itself by forming and strengthening connections between neurons. It does not mean the brain changes instantly, but repeated behavior can shape how easily certain mental actions happen.</p><p>When a person practices reading, solving problems, or recalling information, the brain becomes more efficient at those activities. The opposite is also true. If attention is repeatedly trained on fast novelty, slow focus can begin to feel unusually difficult.</p><p>This is why small daily practice matters. A single session may feel unimpressive, but repeated sessions tell the brain which pathways are worth maintaining.</p></div>`],
+["Working Memory",`<div class="article"><h3>Working Memory</h3><p>Working memory is the mental space used to hold and manipulate information for a short time. It helps when you follow instructions, solve problems, understand a sentence, or compare ideas.</p><p>Unlike long-term memory, working memory is limited. When too many inputs compete for attention, this space becomes crowded. Notifications, tabs, background thoughts, and fast switching all create mental load.</p><p>Training working memory is less about memorizing huge amounts of information and more about protecting attention long enough for the brain to process what is already there.</p></div>`],
+["Sleep and Cognition",`<div class="article"><h3>Sleep and Cognition</h3><p>Sleep supports attention, emotional regulation, learning, and memory consolidation. During sleep, the brain does not simply turn off. It processes experiences, strengthens useful memories, and clears some forms of metabolic waste.</p><p>Poor sleep often feels like lower intelligence because it reduces access to mental skills that are normally available. Focus becomes fragile, recall becomes slower, and small decisions feel heavier.</p><p>For this reason, cognitive training works best when paired with recovery. A tired brain can still practice, but it cannot adapt as efficiently.</p></div>`],
+["Selective Attention",`<div class="article"><h3>Selective Attention</h3><p>Selective attention is the ability to focus on one stream of information while ignoring others. It allows a person to read in a noisy room, listen to one speaker, or complete a task despite distractions.</p><p>This ability is not only about willpower. It is affected by environment, reward, fatigue, and habit. A phone placed nearby can compete for attention even if it is not being used.</p><p>Improving selective attention often begins with reducing unnecessary competition. The less your brain has to resist, the more energy it can spend on the task itself.</p></div>`],
+["Habit Formation",`<div class="article"><h3>Habit Formation</h3><p>A habit is a behavior that becomes easier through repetition in a stable context. Many habits follow a loop: cue, behavior, reward.</p><p>Bad habits are not always caused by weak discipline. Often, they are well-designed loops. A bored moment becomes a cue, scrolling becomes the behavior, and novelty becomes the reward.</p><p>Changing a habit usually requires changing the loop, not just resisting it. A useful replacement gives the brain something to do when the old cue appears.</p></div>`],
+["Decision Fatigue",`<div class="article"><h3>Decision Fatigue</h3><p>Decision fatigue refers to the decline in decision quality after many choices. Even small decisions use mental energy, especially when options are unclear or emotionally loaded.</p><p>Modern life creates constant micro-decisions: reply now or later, open this app or not, choose this design or that one. Over time, the brain may seek easier defaults.</p><p>Routines reduce decision fatigue by turning repeated choices into automatic structures. This frees mental energy for more important thinking.</p></div>`],
+["Confirmation Bias",`<div class="article"><h3>Confirmation Bias</h3><p>Confirmation bias is the tendency to notice, prefer, and remember information that supports what we already believe. It can make a person feel rational while silently filtering evidence.</p><p>This bias appears in arguments, shopping, politics, relationships, and self-image. A person who believes they are bad at focus may notice every distracted moment and ignore evidence of focus at work.</p><p>One way to weaken confirmation bias is to deliberately ask: what evidence would change my mind?</p></div>`],
+["Language Learning",`<div class="article"><h3>Language Learning</h3><p>Learning a language trains memory, pattern recognition, listening, and flexible thinking. A beginner must connect sounds, meanings, grammar, and context while tolerating uncertainty.</p><p>Progress often feels slow because language knowledge is built through repeated exposure. Words must be seen many times before they become easy to recall.</p><p>Language learning is useful as brain training because it combines memorization with real-time interpretation.</p></div>`]
+],
+writing:["Explain why short-form content feels easier than reading, as if explaining to a 12-year-old.","Write about one skill you had in college that you want back.","Defend boredom for 10 minutes. Why might boredom be useful?","Argue against multitasking using examples from your own life.","Describe your ideal morning if your goal is a sharper brain.","Write a letter from your future focused self to your current self.","Explain the difference between being busy and thinking deeply.","Write about a belief you have about yourself that might be outdated.","Compare mental stamina to physical stamina.","Explain why consistency beats motivation.","Write about one habit loop you want to redesign.","Describe what focus feels like when it is going well.","Write an honest review of your current attention diet.","Explain why learning felt easier when school forced structure.","Write a simple argument for deleting one distracting app.","Write a simple argument against deleting that app.","Describe the cost of always needing stimulation.","Explain a complicated idea from today in simple words.","Write about what you want your brain to feel like in 30 days.","Make a rule for your phone use and defend it logically."],
+memory:[
+{title:"Vocab Set A",items:["lucid = clear","retain = keep","infer = conclude","scarce = limited","deliberate = intentional"],answer:"lucid retain infer scarce deliberate"},
+{title:"Vocab Set B",items:["coherent = logical","novel = new","adapt = adjust","restore = bring back","precise = exact"],answer:"coherent novel adapt restore precise"},
+{title:"Number Sequence",items:["27 - 04 - 91 - 63 - 18"],answer:"2704916318"},
+{title:"Number Sequence",items:["82 - 15 - 39 - 70 - 46"],answer:"8215397046"},
+{title:"Paired Associations",items:["Luna = silver","Milo = river","Nara = orange","Tavi = mountain"],answer:"luna silver milo river nara orange tavi mountain"},
+{title:"Fact Recall",items:["The hippocampus helps form new memories.","Working memory is limited.","Sleep supports memory consolidation."],answer:"hippocampus working memory sleep"}
+],
+thinking:[
+["Wrong Labels","Three boxes are labeled Apples, Oranges, and Apples & Oranges. All labels are wrong. You can take one fruit from one box. Which box do you choose?","Start from the mixed label."],
+["Sequence","Find the next number: 2, 6, 12, 20, 30, ?","Look at the differences."],
+["Two Doors","One door leads to freedom, one to danger. One guard always lies, one always tells truth. You can ask one question to one guard. What do you ask?","Ask what the other guard would say."],
+["The Missing Coin","You have 8 coins. One is heavier. Using a balance scale only twice, how do you find it?","Split into 3,3,2."],
+["Bridge Crossing","Four people cross a bridge at 1, 2, 7, and 10 minutes. Only two can cross at once with one flashlight. What is the fastest total time?","The two fastest should help shuttle."],
+["Pattern","What comes next: A, C, F, J, O, ?","Letter gaps increase by one."],
+["Truth Teller","A person says, 'Everything I say is false.' Is the statement true, false, or a paradox?","Test both options."],
+["Calendar Logic","If tomorrow is Wednesday, what day was the day before yesterday?","Work backwards from tomorrow."]
+]};
+function h(s){let x=2166136261;for(let i=0;i<s.length;i++){x^=s.charCodeAt(i);x+=(x<<1)+(x<<4)+(x<<7)+(x<<8)+(x<<24)}return x>>>0}
+const pick=(a,s)=>a[h(today+":"+s)%a.length], daily={reading:pick(BANK.reading,"r"),writing:pick(BANK.writing,"w"),memory:pick(BANK.memory,"m"),thinking:pick(BANK.thinking,"t")};
+let state=JSON.parse(localStorage.getItem(KEY)||"null")||{date:today,done:{},answers:{},xp:0,streak:0,lastFullDay:null,recall:{}};
+if(state.date!==today){state.date=today;state.done={};state.answers={};state.recall={};save()}
+let screen="today",active=null,seconds=0,timer=null;
+function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+function lvl(x){return x>=500?"Mental Athlete":x>=300?"Logic Warrior":x>=160?"Focus Apprentice":x>=60?"Cognitive Intern":"Brain Potato"}
+function cnt(){return["reading","writing","memory","thinking"].filter(id=>state.done[id]).length}
+function meta(id){return{reading:["📖","green","Morning • 20 min","Read Mode",20,20,"Daily encyclopedia-style reading."],writing:["✍️","yellow","Afternoon • 10 min","Write Mode",15,10,"Daily prompt for clearer thinking."],memory:["🧠","blue","Evening • 5 min","Memory Mode",10,5,"Daily recall drill."],thinking:["🧩","purple","Night • 10 min","Think Mode",15,10,"Daily logic challenge."]}[id]}
+function content(id){if(id==="reading")return`<p><b>Topic:</b> ${daily.reading[0]}</p>${daily.reading[1]}<div class="quiz"><b>Questions:</b><ol><li>Summarize this in 3 sentences.</li><li>What is one useful idea?</li><li>How does it relate to your attention?</li></ol></div>`;if(id==="writing")return`<div class="quiz"><p><b>Prompt:</b> ${daily.writing}</p><p>Write for 10 minutes. Do not edit while writing.</p></div>`;if(id==="memory")return`<div class="mem"><h3>${daily.memory.title}</h3><ul>${daily.memory.items.map(x=>`<li>${x}</li>`).join("")}</ul></div><p>Recall this later in the Recall screen.</p>`;return`<div class="quiz"><h3>${daily.thinking[0]}</h3><p>${daily.thinking[1]}</p><p><b>Hint:</b> ${daily.thinking[2]}</p></div>`}
+function render(){document.getElementById("app").innerHTML=`<main class="app">${screen==="today"?todayView():""}${screen==="recall"?recallView():""}${screen==="stats"?statsView():""}${screen==="settings"?settingsView():""}</main>${modal()}${nav()}<div class="toast" id="toast"></div>`;attach()}
+function head(t,k){return`<div class="panel head"><div><p class="k">${k}</p><h1>${t}</h1></div><button class="avatar" data-act="reset">🔥<br><small>${state.streak} day</small></button></div>`}
+function todayView(){return`${head("Brain Reset","V2 Lite • Daily Random")}<div class="panel hero"><div><h2>New tasks every day.</h2><p>Refresh-safe, date-based randomization. Today stays the same until tomorrow.</p></div><div class="level"><span>${lvl(state.xp)}</span><strong>${state.xp} XP</strong></div></div><div class="panel progress"><div class="pt"><span>Today's progress</span><strong>${cnt()}/4 done</strong></div><div class="bar"><div class="fill" style="width:${cnt()/4*100}%"></div></div></div><div class="list">${["reading","writing","memory","thinking"].map(id=>{let m=meta(id);return`<button class="task ${m[1]} ${state.done[id]?"done":""}" data-task="${id}"><div class="ico">${m[0]}</div><div class="copy"><p class="tag">${m[2]}</p><h3>${m[3]}</h3><p>${m[6]}</p></div><div class="check">✓</div></button>`}).join("")}</div><div class="coach"><div class="owl">🦉</div><div><h3>Coach note</h3><p>This is V2 Lite: real daily randomization, smaller bank first.</p></div></div>`}
+function recallView(){return`${head("Recall","Memory Check")}<div class="box"><h2>${daily.memory.title}</h2><p>Try to recall today's memory item without reopening Memory Mode.</p><div class="row"><input id="recallInput" placeholder="Type recall answer..." value="${state.recall.input||""}"><button data-act="check">Check</button></div></div>`}
+function statsView(){return`${head("Stats","Progress")}<div class="stats"><div class="stat"><small>Total XP</small><strong>${state.xp}</strong></div><div class="stat"><small>Streak</small><strong>${state.streak}</strong></div><div class="stat"><small>Level</small><strong style="font-size:22px">${lvl(state.xp)}</strong></div><div class="stat"><small>Today</small><strong>${cnt()}/4</strong></div></div><div class="box"><h2>Today's picks</h2><p>Reading: ${daily.reading[0]}<br>Writing: ${daily.writing.slice(0,55)}...<br>Memory: ${daily.memory.title}<br>Thinking: ${daily.thinking[0]}</p></div>`}
+function settingsView(){return`${head("Settings","App")}<div class="box"><h2>Brain Reset V2 Lite</h2><p>Daily seeded randomization, rotating content, local save, XP, streak, recall, and GitHub Pages support.</p><button class="secondary" data-act="reset">Reset app data</button></div>`}
+function modal(){if(!active)return`<div class="modal"></div>`;let m=meta(active);return`<div class="modal show"><div class="modal-card"><button class="close" data-act="close">×</button><p class="tag">${m[2]}</p><h2>${m[0]} ${m[3]}</h2>${content(active)}<div class="timer"><span class="time" id="time">${fmt(seconds||m[5]*60)}</span><button class="pill" data-act="timer">${timer?"Pause":"Start timer"}</button></div><textarea id="answer" placeholder="Write your answer here...">${state.answers[active]||""}</textarea><button class="primary" data-act="complete">Mark as done, +${m[4]} XP</button><button class="secondary" data-act="close">Save and close</button></div></div>`}
+function nav(){return`<nav class="nav">${[["today","🏠","Today"],["recall","🧠","Recall"],["stats","📊","Stats"],["settings","⚙️","Settings"]].map(x=>`<button class="${screen===x[0]?"active":""}" data-screen="${x[0]}">${x[1]}<span>${x[2]}</span></button>`).join("")}</nav>`}
+function attach(){document.querySelectorAll("[data-screen]").forEach(b=>b.onclick=()=>{screen=b.dataset.screen;active=null;stop();render()});document.querySelectorAll("[data-task]").forEach(b=>b.onclick=()=>openTask(b.dataset.task));document.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{let a=b.dataset.act;if(a==="close")closeTask();if(a==="timer")toggle();if(a==="complete")complete();if(a==="reset")reset();if(a==="check")check()});let ans=document.getElementById("answer");if(ans)ans.oninput=()=>{state.answers[active]=ans.value;save()};let rec=document.getElementById("recallInput");if(rec)rec.oninput=()=>{state.recall.input=rec.value;save()}}
+function openTask(id){active=id;seconds=meta(id)[5]*60;stop(false);render()}
+function closeTask(){let ans=document.getElementById("answer");if(ans&&active){state.answers[active]=ans.value;save()}active=null;stop();render()}
+function complete(){if(!active)return;let ans=document.getElementById("answer");if(ans)state.answers[active]=ans.value;let m=meta(active);if(!state.done[active]){state.done[active]=true;state.xp+=m[4];toast(`+${m[4]} XP`)}if(cnt()===4&&state.lastFullDay!==today){let y=new Date(Date.now()-86400000).toISOString().slice(0,10);state.streak=state.lastFullDay===y?state.streak+1:Math.max(1,state.streak);state.lastFullDay=today;toast("Daily complete 🔥")}save();active=null;stop();render()}
+function toggle(){if(timer){stop(false);render();return}timer=setInterval(()=>{seconds=Math.max(0,seconds-1);let el=document.getElementById("time");if(el)el.textContent=fmt(seconds);if(seconds===0){stop(false);toast("Timer done");render()}},1000);render()}
+function stop(reset=true){clearInterval(timer);timer=null;if(reset&&active)seconds=meta(active)[5]*60}
+function fmt(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
+function check(){let inp=(state.recall.input||"").toLowerCase().replace(/\s|-/g,""), ans=(daily.memory.answer||"").toLowerCase().replace(/\s|-/g,"");let ok=inp.includes(ans)||ans.split(/[ ]+/).some(w=>w&&inp.includes(w));toast(ok?"Recall looks good +5 XP":"Keep trying");if(ok&&!state.done.recallBonus){state.done.recallBonus=true;state.xp+=5;save();render()}}
+function reset(){if(confirm("Reset all app data?")){localStorage.removeItem(KEY);location.reload()}}
+function toast(msg){let t=document.getElementById("toast");if(!t){t=document.createElement("div");t.id="toast";t.className="toast";document.body.appendChild(t)}t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1600)}
+if("serviceWorker"in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
 render();

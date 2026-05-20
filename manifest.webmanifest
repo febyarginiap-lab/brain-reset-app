@@ -1,11 +1,11 @@
 {
-  "name": "Brain Reset",
+  "name": "Brain Reset V2 Lite",
   "short_name": "BrainReset",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#f6f8fc",
   "theme_color": "#58cc02",
-  "description": "Daily brain training app for focus, memory, articulation, and reasoning.",
+  "description": "Daily randomized brain training.",
   "icons": [
     {
       "src": "icon.svg",
